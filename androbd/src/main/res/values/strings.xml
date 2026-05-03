@@ -337,4 +337,5 @@ period of time while the ECU recalibrates itself.
         <item>fr</item>
         <item>es</item>
     </string-array>
+    <string name="bluetooth_permission_denied">Bluetooth permission denied. Cannot scan for devices.</string>
 </resources>

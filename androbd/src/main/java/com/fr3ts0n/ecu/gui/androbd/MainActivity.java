@@ -2041,58 +2041,84 @@ public class MainActivity extends PluginManager
         MainActivity.rootLogger.setLevel(level);
     }
 
-    /**
-     * Load optional extension files which may have
-     * been defined in preferences
-     */
+    private static final int MSG_SHOW_EXTENSION_ERROR = 1001;
+
+    @SuppressLint("HandlerLeak")
+    private final Handler extensionHandler = new Handler(Looper.getMainLooper())
+    {
+        @Override
+        public void handleMessage(Message msg)
+        {
+            if (msg.what == MSG_SHOW_EXTENSION_ERROR)
+            {
+                String errors = (String) msg.obj;
+                if (errors != null && !errors.isEmpty())
+                {
+                    dlgBuilder
+                            .setIcon(android.R.drawable.ic_dialog_alert)
+                            .setTitle(R.string.extension_loading)
+                            .setMessage(getString(R.string.check_cust_settings) + errors)
+                            .show();
+                }
+            }
+        }
+    };
+
+    private void loadPreferredExtensionsAsync(String conversionPath, String pidPath)
+    {
+        new Thread(() -> {
+            StringBuilder errors = new StringBuilder();
+
+            if (conversionPath != null)
+            {
+                try
+                {
+                    log.info("Load ext. conversions: " + conversionPath);
+                    Uri uri = Uri.parse(conversionPath);
+                    InputStream inStr = getContentResolver().openInputStream(uri);
+                    if (inStr != null)
+                    {
+                        EcuDataItems.cnv.loadFromStream(inStr);
+                        inStr.close();
+                    }
+                } catch (Exception e)
+                {
+                    log.log(Level.SEVERE, "Load ext. conversions: ", e);
+                    e.printStackTrace();
+                    errors.append(e.getLocalizedMessage()).append("\n");
+                }
+            }
+
+            if (pidPath != null)
+            {
+                try
+                {
+                    log.info("Load ext. PIDs: " + pidPath);
+                    Uri uri = Uri.parse(pidPath);
+                    InputStream inStr = getContentResolver().openInputStream(uri);
+                    if (inStr != null)
+                    {
+                        ObdProt.dataItems.loadFromStream(inStr);
+                        inStr.close();
+                    }
+                } catch (Exception e)
+                {
+                    log.log(Level.SEVERE, "Load ext. PIDs: ", e);
+                    e.printStackTrace();
+                    errors.append(e.getLocalizedMessage()).append("\n");
+                }
+            }
+
+            String errorMsg = errors.length() > 0 ? errors.toString() : null;
+            extensionHandler.sendMessage(extensionHandler.obtainMessage(MSG_SHOW_EXTENSION_ERROR, errorMsg));
+        }).start();
+    }
+
     private void loadPreferredExtensions()
     {
-        String errors = "";
-
-        // custom conversions
-        try
-        {
-            String filePath = prefs.getString(SettingsActivity.extKeys[0], null);
-            if (filePath != null)
-            {
-                log.info("Load ext. conversions: " + filePath);
-                Uri uri = Uri.parse(filePath);
-                InputStream inStr = getContentResolver().openInputStream(uri);
-                EcuDataItems.cnv.loadFromStream(inStr);
-            }
-        } catch (Exception e)
-        {
-            log.log(Level.SEVERE, "Load ext. conversions: ", e);
-            e.printStackTrace();
-            errors += e.getLocalizedMessage() + "\n";
-        }
-
-        // custom PIDs
-        try
-        {
-            String filePath = prefs.getString(SettingsActivity.extKeys[1], null);
-            if (filePath != null)
-            {
-                log.info("Load ext. conversions: " + filePath);
-                Uri uri = Uri.parse(filePath);
-                InputStream inStr = getContentResolver().openInputStream(uri);
-                ObdProt.dataItems.loadFromStream(inStr);
-            }
-        } catch (Exception e)
-        {
-            log.log(Level.SEVERE, "Load ext. PIDs: ", e);
-            e.printStackTrace();
-            errors += e.getLocalizedMessage() + "\n";
-        }
-
-        if (errors.length() != 0)
-        {
-            dlgBuilder
-                    .setIcon(android.R.drawable.ic_dialog_alert)
-                    .setTitle(R.string.extension_loading)
-                    .setMessage(getString(R.string.check_cust_settings) + errors)
-                    .show();
-        }
+        String conversionPath = prefs.getString(SettingsActivity.extKeys[0], null);
+        String pidPath = prefs.getString(SettingsActivity.extKeys[1], null);
+        loadPreferredExtensionsAsync(conversionPath, pidPath);
     }
 
     /**

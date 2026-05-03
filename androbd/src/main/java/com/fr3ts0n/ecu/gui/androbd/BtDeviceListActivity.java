@@ -36,6 +36,7 @@ import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -63,6 +64,7 @@ public class BtDeviceListActivity extends Activity
 	// Member fields
 	protected BluetoothAdapter mBtAdapter;
 	protected ArrayAdapter<BluetoothDevice> mBtDevices;
+	private boolean mPermissionsGranted = false;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState)
@@ -71,12 +73,15 @@ public class BtDeviceListActivity extends Activity
 		super.onCreate(savedInstanceState);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
-				ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.BLUETOOTH_SCAN}, 1);
+			if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
+				ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+				ActivityCompat.requestPermissions(this, 
+					new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 1);
+			} else {
+				mPermissionsGranted = true;
 			}
-			if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-				ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
-			}
+		} else {
+			mPermissionsGranted = true;
 		}
 
 		// Set result CANCELED in case the user backs out
@@ -102,7 +107,7 @@ public class BtDeviceListActivity extends Activity
 						tv = (TextView) convertView;
 					} else {
 						tv = (TextView)mInflater.inflate(R.layout.device_name,
-														 parent,
+													 parent,
 											 false);
 					}
 					tv.setText(String.format("%s\n%s", dev.getName(), dev.getAddress()));
@@ -118,9 +123,40 @@ public class BtDeviceListActivity extends Activity
 	}
 
 	@Override
+	public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults)
+	{
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		if (requestCode == 1)
+		{
+			boolean allGranted = true;
+			for (int result : grantResults)
+			{
+				if (result != PackageManager.PERMISSION_GRANTED)
+				{
+					allGranted = false;
+					break;
+				}
+			}
+			if (allGranted)
+			{
+				mPermissionsGranted = true;
+				startDeviceScan();
+			}
+			else
+			{
+				Toast.makeText(this, R.string.bluetooth_permission_denied, Toast.LENGTH_LONG).show();
+				finish();
+			}
+		}
+	}
+
+	@Override
 	protected void onStart() {
 		super.onStart();
-		startDeviceScan();
+		if (mPermissionsGranted)
+		{
+			startDeviceScan();
+		}
 	}
 
 	@Override
